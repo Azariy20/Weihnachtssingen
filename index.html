@@ -1,0 +1,45 @@
+<!doctype html><meta charset="utf-8">
+<title>Besuchsliste</title>
+<meta name="claude:search" content="Abhakliste für Hausbesuche, nach Cluster sortiert, mit Routen-Links zu Google Maps.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f3f6f4;--c:#fff;--t:#17261f;--m:#55685e;--a:#1d6b4a;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#111a16;--c:#1a2620;--t:#e8f0eb;--m:#9db0a5;--a:#6fd0a4;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#111a16;--c:#1a2620;--t:#e8f0eb;--m:#9db0a5;--a:#6fd0a4;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--t);font:17px/1.35 system-ui,sans-serif}
+main{max-width:34rem;margin:auto;padding:16px}
+h1{margin:0}h2{margin:24px 0 4px}small{font-weight:400;color:var(--m)}
+a{color:var(--a);display:inline-block;padding:8px 0}
+label{display:flex;gap:12px;background:var(--c);padding:12px;margin-top:6px;border-radius:8px;color:var(--m)}
+b{color:var(--t)}input{width:24px;height:24px;flex:none;accent-color:var(--a)}
+input:checked+span,input:checked+span b{text-decoration:line-through;color:var(--m)}
+button{margin:24px 0;padding:10px 16px;font:inherit}
+.w{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);padding:8px 0;display:flex;gap:8px;align-items:center}.w output{font-size:28px;font-variant-numeric:tabular-nums;flex:1}.w button{margin:0}textarea{width:100%;min-height:8em;box-sizing:border-box;font:inherit}
+</style>
+<main><h1>Besuchsliste</h1><div class="w"><output id="t">0:00:00</output><button id="go">Start</button><button id="z">Null</button></div><p id="n"></p><div id="L"></div>
+<details id="im"><summary>Liste einfügen</summary><textarea id="ta"></textarea><button id="ok">Speichern</button></details>
+<button id="r">Alle Haken entfernen</button></main>
+<script>
+const DATA="";
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const set=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const esc=s=>s.replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+let done=get("besuche",[]),x=[];
+function count(){n.textContent=x.filter(i=>i.checked).length+" von "+x.length+" erledigt"}
+function render(){
+ const S=[];(get("liste","")||DATA).split("\n").forEach(l=>{l=l.trim();if(!l)return;
+ if(l[0]=="#"){const[a,p=""]=l.slice(1).split("|");S.push({h:a.trim(),p:p.trim(),e:[]})}
+ else{const i=l.indexOf(";");if(S.length&&i>0)S.at(-1).e.push([l.slice(0,i).trim(),l.slice(i+1).trim()])}});
+ L.innerHTML=S.map(s=>{const u="https://www.google.com/maps/dir//"+[...new Set(s.e.map(e=>e[0]))].map(a=>encodeURIComponent(a+", "+s.p)).join("/");
+ return `<section><h2>Cluster ${esc(s.h)}</h2><a href="${u}" target="_blank" rel="noopener">Route in Google Maps öffnen</a>`+s.e.map(([a,m])=>{const k=esc(a+"|"+s.p+"|"+m);return `<label><input type="checkbox" data-k="${k}"><span><b>${esc(m)}</b><br>${esc(a)}</span></label>`}).join("")+"</section>"}).join("");
+ x=[...L.querySelectorAll("input")];x.forEach(i=>{i.checked=done.includes(i.dataset.k);i.onchange=()=>{done=x.filter(j=>j.checked).map(j=>j.dataset.k);set("besuche",done);count()}});
+ im.open=!x.length;count()}
+let w=get("uhr",{s:0,sum:0});
+function tick(){const s=Math.floor((w.sum+(w.s?Date.now()-w.s:0))/1000);t.textContent=Math.floor(s/3600)+":"+String(Math.floor(s/60)%60).padStart(2,"0")+":"+String(s%60).padStart(2,"0");go.textContent=w.s?"Stopp":"Start"}
+go.onclick=()=>{w=w.s?{s:0,sum:w.sum+Date.now()-w.s}:{s:Date.now(),sum:w.sum};set("uhr",w);tick()};
+function twice(b,f){let a=0;const l=b.textContent;b.onclick=()=>{if(!a){a=1;b.textContent="Sicher?";return}a=0;b.textContent=l;f()}}
+twice(z,()=>{w={s:0,sum:0};set("uhr",w);tick()});
+twice(r,()=>{done=[];set("besuche",done);render()});
+ok.onclick=()=>{if(ta.value.trim()){set("liste",ta.value);ta.value="";render()}};
+setInterval(tick,500);tick();render();
+</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script>
